@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>台灣麻將拍照算台器（16張）</title>
+  <style>
+    :root {
+      --felt: #0e3b2c;
+      --felt-light: #15523d;
+      --card: #124735;
+      --border: rgba(212, 175, 55, 0.35);
+      --gold: #e5c158;
+      --gold-dark: #b8922c;
+      --text: #f3f7f4;
+      --muted: #a6c4b7;
+      --tile-bg: #fcfaf2;
+      --tile-edge: #d8cfa8;
+      --danger: #e05252;
+      --accent: #22c55e;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: radial-gradient(circle at top, #175c44 0%, var(--felt) 65%, #08241a 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 48px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(9, 38, 28, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: rgba(16, 61, 46, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    button, .btn {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:active, .btn:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-gold { background: linear-gradient(180deg, var(--gold), var(--gold-dark)); color: #1b1605; }
+    .btn-green { background: #1e7a56; color: #fff; border: 1px solid rgba(255,255,255,0.18); }
+    .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.16); }
+    .btn-danger { background: rgba(224,82,82,0.2); color: #ffb3b3; border: 1px solid rgba(224,82,82,0.45); }
+    .btn-sm { padding: 6px 10px; font-size: 0.82rem; border-radius: 8px; }
+
+    .api-bar {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+      background: rgba(0,0,0,0.25);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+    }
+    .api-bar.open { display: flex; }
+
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    input[type="text"], input[type="password"], input[type="number"], select {
+      background: rgba(0,0,0,0.32);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+
+    input[type="password"], input[type="text"] { flex: 1; min-width: 180px; }
+
+    .hint { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+    .hint a { color: var(--gold); }
+
+    /* Camera Section */
+    .photo-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .preview-wrap {
+      margin-top: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+    .preview-wrap.show { display: flex; }
+
+    .preview-wrap img {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+      background: #071b14;
+    }
+
+    .ai-status {
+      width: 100%;
+      font-size: 0.86rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.25);
+      color: var(--muted);
+      display: none;
+      line-height: 1.5;
+    }
+    .ai-status.show { display: block; }
+    .ai-status.error { color: #ffb3b3; border: 1px solid rgba(224,82,82,0.4); }
+    .ai-status.ok { color: #a7f3d0; border: 1px solid rgba(34,197,94,0.4); }
+
+    /* Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field label { font-size: 0.8rem; color: var(--muted); }
+
+    .toggle-group {
+      display: flex;
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .toggle-group button {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+    }
+    .toggle-group button.active {
+      background: var(--gold);
+      color: #1b1605;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.26);
+      border: 1px solid rgba(255,255,255,0.15);
+      font-size: 0.83rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip input { accent-color: var(--gold); margin: 0; }
+    .chip.checked {
+      background: rgba(229, 193, 88, 0.22);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Mahjong Tiles */
+    .board-zone {
+      background: rgba(6, 26, 19, 0.55);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .zone-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tile-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 54px;
+      align-items: center;
+    }
+
+    .tile {
+      position: relative;
+      width: 38px;
+      height: 52px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--tile-bg) 75%, #ece5cc 100%);
+      border-radius: 6px;
+      border: 1px solid #cfc49e;
+      box-shadow: 0 3px 0 #1f6b4b, 0 4px 6px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
+      line-height: 1;
+      transition: transform 0.08s;
+    }
+    .tile:active { transform: translateY(2px); }
+
+    .tile .top { font-size: 1rem; }
+    .tile .bot { font-size: 0.72rem; margin-top: 2px; }
+    .tile .single { font-size: 1.25rem; }
+
+    .c-red { color: #c62828; }
+    .c-blue { color: #1565c0; }
+    .c-green { color: #1b7a3d; }
+    .c-dark { color: #1f2937; }
+    .c-purple { color: #7e22ce; }
+
+    .tile.win-tile {
+      outline: 2.5px solid #ef4444;
+      transform: translateY(-4px);
+    }
+    .tile.win-tile::after {
+      content: "胡";
+      position: absolute;
+      bottom: -8px;
+      right: -6px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.65rem;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .tile .del-x {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #1f2937;
+      color: #fff;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    .meld-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(229,193,88,0.35);
+      border-radius: 9px;
+      padding: 5px 7px 5px 5px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .meld-tag {
+      font-size: 0.68rem;
+      background: var(--gold);
+      color: #1b1605;
+      padding: 2px 4px;
+      border-radius: 4px;
+      font-weight: 700;
+      margin-right: 3px;
+      writing-mode: vertical-rl;
+    }
+
+    /* Picker */
+    .picker-modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .picker-modes button {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      background: rgba(0,0,0,0.28);
+      color: var(--muted);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .picker-modes button.active {
+      background: var(--gold);
+      color: #1b1605;
+      border-color: var(--gold);
+    }
+
+    .picker-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .picker-tile {
+      width: 34px;
+      height: 46px;
+    }
+    .picker-tile .top { font-size: 0.9rem; }
+    .picker-tile .bot { font-size: 0.66rem; }
+    .picker-tile .single { font-size: 1.1rem; }
+
+    /* Result Box */
+    .result-hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: rgba(0,0,0,0.28);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1.85rem; font-weight: 800; color: var(--gold); margin-top: 4px; }
+    .stat-sub { font-size: 0.78rem; color: #a7f3d0; margin-top: 3px; }
+
+    .tai-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tai-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(0,0,0,0.22);
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    .tai-badge {
+      background: rgba(229,193,88,0.2);
+      color: var(--gold);
+      border: 1px solid rgba(229,193,88,0.45);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .warn-box {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 520px) {
+      .result-hero { grid-template-columns: 1fr; }
+      .tile { width: 35px; height: 48px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🀄 台灣麻將拍照算台器</h1>
+  <button class="btn-ghost btn-sm" id="toggleApiBtn">🔑 API 設定</button>
+</header>
+
+<div class="container">
+  <!-- API 設定面板 -->
+  <div class="card api-bar" id="apiDrawer">
+    <div style="font-weight:700; color:var(--gold);">Gemini 視覺辨識 API Key（僅存於本機瀏覽器）</div>
+    <div class="input-row">
+      <input type="password" id="apiKeyInput" placeholder="貼上你的 Gemini API Key (AIza...)" />
+      <select id="modelSelect">
+        <option value="gemini-2.5-flash">gemini-2.5-flash（推薦，快速準確）</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro（高精度）</option>
+      </select>
+      <button class="btn-gold btn-sm" id="saveApiBtn">儲存</button>
+    </div>
+    <div class="hint">
+      免費申請方式：前往 <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a> 登入 Google 帳號 → 點擊「Create API Key」即可免費取得。Key 只會保存在你這台手機/電腦的 <code>localStorage</code>，不會上傳到 GitHub。
+    </div>
+  </div>
+
+  <!-- 1. 拍照辨識 -->
+  <section class="card">
+    <h2 class="card-title">
+      <span>📸 拍照 / 上傳辨識</span>
+      <span class="hint" id="apiStatusTag">未設定 API Key</span>
+    </h2>
+
+    <div class="photo-actions">
+      <label class="btn btn-gold" for="cameraInput">📷 直接拍照</label>
+      <label class="btn btn-green" for="galleryInput">🖼️ 從相簿選擇</label>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+      <input type="file" id="galleryInput" accept="image/*" hidden />
+    </div>
+
+    <div class="preview-wrap" id="previewWrap">
+      <img id="previewImg" alt="麻將照片預覽" />
+      <button class="btn-gold" id="analyzeBtn" style="width:100%;">✨ AI 辨識牌面並自動算台</button>
+    </div>
+
+    <div class="ai-status" id="aiStatus"></div>
+    <div class="hint" style="margin-top:8px;">
+      小撇步：拍照時把**手牌、副露（吃碰槓）與花牌**分開擺放並從正上方拍，辨識準確率最高；辨識完若偶爾有 1～2 張看錯，可直接點下方牌面修改。
+    </div>
+  </section>
+
+  <!-- 2. 牌局條件 -->
+  <section class="card">
+    <h2 class="card-title">
+      <span>🎲 牌局條件與底台</span>
+      <div class="input-row" style="gap:5px;">
+        <button class="btn-ghost btn-sm preset-btn" data-base="30" data-tai="10">30/10</button>
+        <button class="btn-ghost btn-sm preset-btn" data-base="50" data-tai="20">50/20</button>
+        <button class="btn-ghost btn-sm preset-btn" data-base="100" data-tai="20">100/20</button>
+        <button class="btn-ghost btn-sm preset-btn" data-base="300" data-tai="100">300/100</button>
+      </div>
+    </h2>
+
+    <div class="settings-grid">
+      <div class="field">
+        <label>胡牌方式</label>
+        <div class="toggle-group">
+          <button id="btnRon" class="active">放槍胡</button>
+          <button id="btnZimo">自摸</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>圈風（場風）</label>
+        <select id="roundWind">
+          <option value="E">東風圈</option>
+          <option value="S">南風圈</option>
+          <option value="W">西風圈</option>
+          <option value="N">北風圈</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>門風（本家位置）</label>
+        <select id="seatWind">
+          <option value="E">東（1花：春/梅）</option>
+          <option value="S">南（2花：夏/蘭）</option>
+          <option value="W">西（3花：秋/竹）</option>
+          <option value="N">北（4花：冬/菊）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>莊家 / 連莊數</label>
+        <div class="input-row" style="gap:6px;">
+          <select id="dealerMode" style="flex:1;">
+            <option value="0">閒家</option>
+            <option value="1">莊家（1台）</option>
+            <option value="2">連1拉1（3台）</option>
+            <option value="3">連2拉2（5台）</option>
+            <option value="4">連3拉3（7台）</option>
+            <option value="5">連4拉4（9台）</option>
+            <option value="6">連5拉5（11台）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>底（元）</label>
+        <input type="number" id="baseMoney" value="50" min="0" step="10" />
+      </div>
+
+      <div class="field">
+        <label>每台（元）</label>
+        <input type="number" id="taiMoney" value="20" min="0" step="10" />
+      </div>
+    </div>
+
+    <div class="chips" id="specialChips">
+      <label class="chip"><input type="checkbox" data-key="robbingKong" /> 搶槓 +1</label>
+      <label class="chip"><input type="checkbox" data-key="kongBloom" /> 槓上開花 +1</label>
+      <label class="chip"><input type="checkbox" data-key="haidi" /> 海底撈月/魚 +1</label>
+      <label class="chip"><input type="checkbox" data-key="sevenRobOne" /> 七搶一 +8</label>
+      <label class="chip"><input type="checkbox" data-key="migi" /> 咪幾 +8</label>
+      <label class="chip"><input type="checkbox" data-key="tianhu" /> 天胡 +16</label>
+      <label class="chip"><input type="checkbox" data-key="dihu" /> 地胡 +8</label>
+      <label class="chip"><input type="checkbox" data-key="renhu" /> 人胡 +8</label>
+    </div>
+  </section>
+
+  <!-- 3. 牌面與手動微調 -->
+  <section class="card">
+    <h2 class="card-title">
+      <span>🀄 牌面檢視與修正</span>
+      <div class="input-row" style="gap:6px;">
+        <button class="btn-ghost btn-sm" id="sampleBtn">載入範例牌</button>
+        <button class="btn-danger btn-sm" id="clearBtn">清空</button>
+      </div>
+    </h2>
+
+    <div class="board-zone">
+      <div class="zone-label">
+        <span>手牌（未亮出，點牌可指定「胡牌張」，點 × 刪除）</span>
+        <span id="handCountBadge">0 / 17 張</span>
+      </div>
+      <div class="tile-row" id="handRow"></div>
+    </div>
+
+    <div class="board-zone">
+      <div class="zone-label">
+        <span>副露：吃 / 碰 / 明槓 / 暗槓（點擊整組可刪除）</span>
+        <span id="meldCountBadge">0 組</span>
+      </div>
+      <div class="tile-row" id="meldRow"></div>
+    </div>
+
+    <div class="board-zone" style="margin-bottom:14px;">
+      <div class="zone-label">
+        <span>花牌（點擊可刪除）</span>
+        <span id="flowerCountBadge">0 張</span>
+      </div>
+      <div class="tile-row" id="flowerRow"></div>
+    </div>
+
+    <!-- 點選鍵盤 -->
+    <div style="border-top:1px solid var(--border); padding-top:12px;">
+      <div class="picker-modes" id="pickerModes">
+        <button data-mode="hand" class="active">+ 手牌</button>
+        <button data-mode="chi">+ 吃（點最小張）</button>
+        <button data-mode="pon">+ 碰（×3）</button>
+        <button data-mode="kong">+ 明槓（×4）</button>
+        <button data-mode="ankong">+ 暗槓（×4）</button>
+        <button data-mode="flower">+ 花牌</button>
+      </div>
+      <div id="tilePicker"></div>
+    </div>
+  </section>
+
+  <!-- 4. 算台結果 -->
+  <section class="card" id="resultCard">
+    <h2 class="card-title">
+      <span>🏆 算台結果</span>
+      <span class="hint" id="waitInfo"></span>
+    </h2>
+    <div id="resultBody"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // ===== 牌面定義 =====
+  const NUM_CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+  const SUITS = [
+    { key: "m", label: "萬", color: "c-red" },
+    { key: "p", label: "筒", color: "c-blue" },
+    { key: "s", label: "條", color: "c-green" }
+  ];
+  const HONORS = [
+    { code: "E", text: "東", color: "c-dark" },
+    { code: "S", text: "南", color: "c-dark" },
+    { code: "W", text: "西", color: "c-dark" },
+    { code: "N", text: "北", color: "c-dark" },
+    { code: "C", text: "中", color: "c-red" },
+    { code: "F", text: "發", color: "c-green" },
+    { code: "B", text: "白", color: "c-blue" }
+  ];
+  const FLOWERS = [
+    { code: "f1", text: "春", sub: "1", color: "c-red" },
+    { code: "f2", text: "夏", sub: "2", color: "c-red" },
+    { code: "f3", text: "秋", sub: "3", color: "c-red" },
+    { code: "f4", text: "冬", sub: "4", color: "c-red" },
+    { code: "f5", text: "梅", sub: "1", color: "c-purple" },
+    { code: "f6", text: "蘭", sub: "2", color: "c-purple" },
+    { code: "f7", text: "竹", sub: "3", color: "c-purple" },
+    { code: "f8", text: "菊", sub: "4", color: "c-purple" }
+  ];
+
+  const ALL_REGULAR_TILES = [
+    ...["m", "p", "s"].flatMap(s => [1,2,3,4,5,6,7,8,9].map(n => `${n}${s}`)),
+    "E", "S", "W", "N", "C", "F", "B"
+  ];
+  const TILE_ORDER = Object.fromEntries(ALL_REGULAR_TILES.map((t, i) => [t, i]));
+  const FLOWER_ORDER = Object.fromEntries(FLOWERS.map((f, i) => [f.code, i]));
+
+  const WIND_NAME = { E: "東", S: "南", W: "西", N: "北" };
+  const SEAT_FLOWERS = { E: ["f1", "f5"], S: ["f2", "f6"], W: ["f3", "f7"], N: ["f4", "f8"] };
+  const HONOR_SET = new Set(["E", "S", "W", "N", "C", "F", "B"]);
+  const WIND_SET = new Set(["E", "S", "W", "N"]);
+  const DRAGON_SET = new Set(["C", "F", "B"]);
+  const DRAGON_NAME = { C: "紅中", F: "青發", B: "白板" };
+
+  // ===== 狀態 =====
+  const state = {
+    hand: [],         // e.g. ["1m","2m","3m",...]
+    melds: [],        // e.g. [{ type: "pon", tiles: ["C","C","C"] }]
+    flowers: [],      // e.g. ["f1","f5"]
+    winTile: null,    // e.g. "5p"
+    isZimo: false,
+    roundWind: "E",
+    seatWind: "E",
+    dealerMode: 0,    // 0=閒家, 1=莊家(1), 2=連1拉1(3)...
+    baseMoney: 50,
+    taiMoney: 20,
+    special: {
+      robbingKong: false,
+      kongBloom: false,
+      haidi: false,
+      sevenRobOne: false,
+      migi: false,
+      tianhu: false,
+      dihu: false,
+      renhu: false
+    },
+    pickerMode: "hand",
+    imageBase64: null
+  };
+
+  // ===== DOM =====
+  const $ = id => document.getElementById(id);
+
+  // API 設定初始化
+  const savedKey = localStorage.getItem("mj_gemini_api_key") || "";
+  const savedModel = localStorage.getItem("mj_gemini_model") || "gemini-2.5-flash";
+  $("apiKeyInput").value = savedKey;
+  $("modelSelect").value = savedModel;
+  updateApiStatusTag();
+
+  function updateApiStatusTag() {
+    const k = localStorage.getItem("mj_gemini_api_key");
+    const tag = $("apiStatusTag");
+    if (k) {
+      tag.textContent = "✅ 已設定 API Key";
+      tag.style.color = "#86efac";
+    } else {
+      tag.textContent = "⚠️ 尚未設定 API Key（點右上角設定）";
+      tag.style.color = "#fde68a";
+    }
+  }
+
+  $("toggleApiBtn").onclick = () => $("apiDrawer").classList.toggle("open");
+  $("saveApiBtn").onclick = () => {
+    const k = $("apiKeyInput").value.trim();
+    const m = $("modelSelect").value;
+    if (k) localStorage.setItem("mj_gemini_api_key", k);
+    else localStorage.removeItem("mj_gemini_api_key");
+    localStorage.setItem("mj_gemini_model", m);
+    updateApiStatusTag();
+    $("apiDrawer").classList.remove("open");
+  };
+
+  // ===== 渲染單張麻將牌 =====
+  function createTileEl(code, { small = false, showDelete = false, isWin = false, onClick, onDelete } = {}) {
+    const el = document.createElement("div");
+    el.className = "tile" + (small ? " picker-tile" : "") + (isWin ? " win-tile" : "");
+
+    if (/^[1-9][mps]$/.test(code)) {
+      const n = Number(code[0]);
+      const s = SUITS.find(x => x.key === code[1]);
+      el.innerHTML = `<span class="top ${s.color}">${NUM_CN[n]}</span><span class="bot ${s.color}">${s.label}</span>`;
+    } else if (HONOR_SET.has(code)) {
+      const h = HONORS.find(x => x.code === code);
+      el.innerHTML = `<span class="single ${h.color}">${h.text}</span>`;
+    } else {
+      const f = FLOWERS.find(x => x.code === code);
+      if (f) el.innerHTML = `<span class="top ${f.color}">${f.text}</span><span class="bot ${f.color}">${f.sub}</span>`;
+    }
+
+    if (onClick) el.addEventListener("click", onClick);
+
+    if (showDelete) {
+      const x = document.createElement("span");
+      x.className = "del-x";
+      x.textContent = "×";
+      x.addEventListener("click", e => {
+        e.stopPropagation();
+        onDelete && onDelete();
+      });
+      el.appendChild(x);
+    }
+    return el;
+  }
+
+  function tileDisplayName(code) {
+    if (/^[1-9][mps]$/.test(code)) {
+      const s = SUITS.find(x => x.key === code[1]);
+      return NUM_CN[Number(code[0])] + s.label;
+    }
+    const h = HONORS.find(x => x.code === code);
+    if (h) return h.text;
+    const f = FLOWERS.find(x => x.code === code);
+    return f ? f.text : code;
+  }
+
+  function sortHand() {
+    state.hand.sort((a, b) => TILE_ORDER[a] - TILE_ORDER[b]);
+    state.flowers.sort((a, b) => FLOWER_ORDER[a] - FLOWER_ORDER[b]);
+  }
+
+  // ===== 建立選牌鍵盤 =====
+  function renderPicker() {
+    const wrap = $("tilePicker");
+    wrap.innerHTML = "";
+    const mode = state.pickerMode;
+
+    if (mode === "flower") {
+      const g = document.createElement("div");
+      g.className = "picker-group";
+      FLOWERS.forEach(f => {
+        g.appendChild(createTileEl(f.code, {
+          small: true,
+          onClick: () => {
+            if (!state.flowers.includes(f.code)) {
+              state.flowers.push(f.code);
+              sortHand();
+              renderAll();
+            }
+          }
+        }));
+      });
+      wrap.appendChild(g);
+      return;
+    }
+
+    // 萬、筒、條
+    SUITS.forEach(s => {
+      const g = document.createElement("div");
+      g.className = "picker-group";
+      for (let n = 1; n <= 9; n++) {
+        const code = `${n}${s.key}`;
+        g.appendChild(createTileEl(code, {
+          small: true,
+          onClick: () => handlePickTile(code)
+        }));
+      }
+      wrap.appendChild(g);
+    });
+
+    // 字牌（吃牌模式下不顯示字牌）
+    if (mode !== "chi") {
+      const g = document.createElement("div");
+      g.className = "picker-group";
+      HONORS.forEach(h => {
+        g.appendChild(createTileEl(h.code, {
+          small: true,
+          onClick: () => handlePickTile(h.code)
+        }));
+      });
+      wrap.appendChild(g);
+    }
+  }
+
+  function handlePickTile(code) {
+    const mode = state.pickerMode;
+    const neededHandMax = 17 - state.melds.length * 3;
+
+    if (mode === "hand") {
+      if (state.hand.length >= neededHandMax) return;
+      state.hand.push(code);
+      sortHand();
+    } else if (mode === "chi") {
+      if (state.melds.length >= 5) return;
+      const n = Math.min(7, Number(code[0]));
+      const s = code[1];
+      state.melds.push({ type: "chi", tiles: [`${n}${s}`, `${n+1}${s}`, `${n+2}${s}`] });
+    } else if (mode === "pon") {
+      if (state.melds.length >= 5) return;
+      state.melds.push({ type: "pon", tiles: [code, code, code] });
+    } else if (mode === "kong" || mode === "ankong") {
+      if (state.melds.length >= 5) return;
+      state.melds.push({ type: mode, tiles: [code, code, code, code] });
+    }
+    renderAll();
+  }
+
+  $("pickerModes").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    state.pickerMode = btn.dataset.mode;
+    [...$("pickerModes").children].forEach(b => b.classList.toggle("active", b === btn));
+    renderPicker();
+  });
+
+  // ===== 渲染牌面 =====
+  function renderBoard() {
+    const handRow = $("handRow");
+    handRow.innerHTML = "";
+    const targetHandLen = 17 - state.melds.length * 3;
+    $("handCountBadge").textContent = `${state.hand.length} / ${targetHandLen} 張`;
+
+    // 確保 winTile 還在手牌內
+    if (state.winTile && !state.hand.includes(state.winTile)) {
+      state.winTile = null;
+    }
+
+    let winHighlighted = false;
+    state.hand.forEach((code, idx) => {
+      const isWin = !winHighlighted && state.winTile === code;
+      if (isWin) winHighlighted = true;
+      handRow.appendChild(createTileEl(code, {
+        showDelete: true,
+        isWin,
+        onClick: () => {
+          state.winTile = (state.winTile === code && isWin) ? null : code;
+          renderAll();
+        },
+        onDelete: () => {
+          state.hand.splice(idx, 1);
+          renderAll();
+        }
+      }));
+    });
+
+    if (state.hand.length === 0) {
+      handRow.innerHTML = `<span class="hint">尚無手牌，請拍照辨識或點下方牌面加入</span>`;
+    }
+
+    // 副露
+    const meldRow = $("meldRow");
+    meldRow.innerHTML = "";
+    $("meldCountBadge").textContent = `${state.melds.length} 組`;
+    const typeLabel = { chi: "吃", pon: "碰", kong: "明槓", ankong: "暗槓" };
+    state.melds.forEach((m, idx) => {
+      const g = document.createElement("div");
+      g.className = "meld-group";
+      g.title = "點擊刪除此組副露";
+      const tag = document.createElement("span");
+      tag.className = "meld-tag";
+      tag.textContent = typeLabel[m.type] || "副露";
+      g.appendChild(tag);
+      m.tiles.forEach(t => g.appendChild(createTileEl(t, { small: true })));
+      g.addEventListener("click", () => {
+        state.melds.splice(idx, 1);
+        renderAll();
+      });
+      meldRow.appendChild(g);
+    });
+    if (state.melds.length === 0) {
+      meldRow.innerHTML = `<span class="hint">無副露（門清）</span>`;
+    }
+
+    // 花牌
+    const flowerRow = $("flowerRow");
+    flowerRow.innerHTML = "";
+    $("flowerCountBadge").textContent = `${state.flowers.length} 張`;
+    state.flowers.forEach((f, idx) => {
+      flowerRow.appendChild(createTileEl(f, {
+        small: true,
+        onClick: () => {
+          state.flowers.splice(idx, 1);
+          renderAll();
+        }
+      }));
+    });
+    if (state.flowers.length === 0) {
+      flowerRow.innerHTML = `<span class="hint">無花牌</span>`;
+    }
+  }
+
+  // ===== 台灣16張麻將算台核心引擎 =====
+  function countTiles(arr) {
+    const map = {};
+    for (const t of arr) map[t] = (map[t] || 0) + 1;
+    return map;
+  }
+
+  function nextTile(code, offset) {
+    if (!/^[1-9][mps]$/.test(code)) return null;
+    const n = Number(code[0]) + offset;
+    if (n < 1 || n > 9) return null;
+    return `${n}${code[1]}`;
+  }
+
+  // 遞迴拆解面子（順子 + 刻子）
+  function solveMelds(counts, needMelds, acc, results) {
+    if (needMelds === 0) {
+      results.push([...acc]);
+      return;
+    }
+    // 找字典序第一張剩餘牌，避免重複排列組合
+    let first = null;
+    for (const t of ALL_REGULAR_TILES) {
+      if ((counts[t] || 0) > 0) { first = t; break; }
+    }
+    if (!first) return;
+
+    // 分支 1：刻子
+    if (counts[first] >= 3) {
+      counts[first] -= 3;
+      acc.push({ type: "triplet", tiles: [first, first, first] });
+      solveMelds(counts, needMelds - 1, acc, results);
+      acc.pop();
+      counts[first] += 3;
+    }
+
+    // 分支 2：順子
+    const t2 = nextTile(first, 1);
+    const t3 = nextTile(first, 2);
+    if (t2 && t3 && (counts[t2] || 0) >= 1 && (counts[t3] || 0) >= 1) {
+      counts[first]--; counts[t2]--; counts[t3]--;
+      acc.push({ type: "seq", tiles: [first, t2, t3] });
+      solveMelds(counts, needMelds - 1, acc, results);
+      acc.pop();
+      counts[first]++; counts[t2]++; counts[t3]++;
+    }
+  }
+
+  function findStandardDecompositions(hand, needMelds) {
+    if (hand.length !== needMelds * 3 + 2) return [];
+    const counts = countTiles(hand);
+    const decompositions = [];
+    const uniqueTiles = Object.keys(counts).sort((a, b) => TILE_ORDER[a] - TILE_ORDER[b]);
+
+    for (const pairTile of uniqueTiles) {
+      if (counts[pairTile] >= 2) {
+        counts[pairTile] -= 2;
+        const meldSolutions = [];
+        solveMelds(counts, needMelds, [], meldSolutions);
+        for (const concealedMelds of meldSolutions) {
+          decompositions.push({ pair: pairTile, concealedMelds });
+        }
+        counts[pairTile] += 2;
+      }
+    }
+    return decompositions;
+  }
+
+  // 嚦咕嚦咕（8對 + 1張湊成刻子 = 17張，無副露）
+  function isLiguLigu(hand, exposedCount) {
+    if (exposedCount !== 0 || hand.length !== 17) return false;
+    const counts = countTiles(hand);
+    let oddTiles = 0;
+    for (const c of Object.values(counts)) {
+      if (c % 2 === 1) {
+        if (c !== 3) return false;
+        oddTiles++;
+      }
+    }
+    return oddTiles === 1;
+  }
+
+  function canWinHand(hand, needMelds, exposedCount) {
+    if (isLiguLigu(hand, exposedCount)) return true;
+    return findStandardDecompositions(hand, needMelds).length > 0;
+  }
+
+  // 計算聽牌張數（用於精準判定獨聽與平胡）
+  function getWaitingTiles(hand, exposedMelds, winTile) {
+    if (!winTile) return null;
+    const idx = hand.indexOf(winTile);
+    if (idx === -1) return null;
+    const baseHand = [...hand];
+    baseHand.splice(idx, 1);
+
+    const usedCounts = countTiles([...baseHand, ...exposedMelds.flatMap(m => m.tiles)]);
+    const needMelds = 5 - exposedMelds.length;
+    const waits = [];
+
+    for (const cand of ALL_REGULAR_TILES) {
+      if ((usedCounts[cand] || 0) >= 4) continue;
+      if (canWinHand([...baseHand, cand], needMelds, exposedMelds.length)) {
+        waits.push(cand);
+      }
+    }
+    return waits;
+  }
+
+  // 檢查牌數異常（超過4張）
+  function findOverusedTiles() {
+    const all = [...state.hand, ...state.melds.flatMap(m => m.tiles)];
+    const counts = countTiles(all);
+    return Object.entries(counts).filter(([, c]) => c > 4).map(([t, c]) => `${tileDisplayName(t)}(${c}張)`);
+  }
+
+  function evaluateHand() {
+    const needMelds = 5 - state.melds.length;
+    const expectedHandLen = needMelds * 3 + 2;
+
+    if (state.melds.length > 5) {
+      return { valid: false, reason: "副露組數超過 5 組，請刪減副露。" };
+    }
+    if (state.hand.length !== expectedHandLen) {
+      return {
+        valid: false,
+        reason: `目前手牌為 ${state.hand.length} 張，搭配 ${state.melds.length} 組副露，胡牌需要剛好 ${expectedHandLen} 張手牌。`
+      };
+    }
+
+    const overused = findOverusedTiles();
+    const decomps = findStandardDecompositions(state.hand, needMelds);
+    const ligu = isLiguLigu(state.hand, state.melds.length);
+
+    if (decomps.length === 0 && !ligu) {
+      return {
+        valid: false,
+        overused,
+        reason: "這組牌目前無法組成胡牌牌型（5組面子 + 1對眼，或嚦咕嚦咕）。若為 AI 辨識結果，請核對是否有牌看錯並點擊修正。"
+      };
+    }
+
+    const waits = getWaitingTiles(state.hand, state.melds, state.winTile);
+    const candidates = [];
+
+    // 評估所有標準拆解
+    for (const d of decomps) {
+      candidates.push(scoreCandidate({ isLigu: false, decomp: d, waits }));
+    }
+    // 評估嚦咕嚦咕
+    if (ligu) {
+      candidates.push(scoreCandidate({ isLigu: true, decomp: null, waits }));
+    }
+
+    // 取最高台數的拆解方式
+    candidates.sort((a, b) => b.totalTai - a.totalTai);
+    return {
+      valid: true,
+      overused,
+      waits,
+      best: candidates[0]
+    };
+  }
+
+  function scoreCandidate({ isLigu, decomp, waits }) {
+    const items = [];
+    const add = (name, tai) => { if (tai > 0) items.push({ name, tai }); };
+
+    // 1. 莊家 / 連莊
+    if (state.dealerMode === 1) {
+      add("莊家", 1);
+    } else if (state.dealerMode > 1) {
+      const n = state.dealerMode - 1;
+      add(`莊家連 ${n} 拉 ${n}`, 2 * n + 1);
+    }
+
+    // 2. 門清 / 自摸 / 全求人 / 半求人
+    const openMelds = state.melds.filter(m => m.type !== "ankong");
+    const isMenqing = openMelds.length === 0;
+    const isAllOpen = openMelds.length === 5;
+
+    if (isMenqing && state.isZimo) {
+      add("門清一摸三（門清+自摸+不求人）", 3);
+    } else {
+      if (isMenqing) add("門清", 1);
+      if (state.isZimo) add("自摸", 1);
+    }
+
+    if (isAllOpen) {
+      if (state.isZimo) add("半求人", 1);
+      else add("全求人（含單吊）", 2);
+    }
+
+    // 3. 獨聽（全求人已含單吊不重複計）
+    const isSingleWait = waits && waits.length === 1;
+    if (isSingleWait && !(isAllOpen && !state.isZimo)) {
+      add("獨聽（邊張/中洞/單吊）", 1);
+    }
+
+    // 4. 所有牌的花色統計（不含花牌）
+    const allRegTiles = [...state.hand, ...state.melds.flatMap(m => m.tiles)];
+    const suitSet = new Set();
+    let hasHonor = false;
+    for (const t of allRegTiles) {
+      if (HONOR_SET.has(t)) hasHonor = true;
+      else suitSet.add(t[1]);
+    }
+
+    if (suitSet.size === 0 && hasHonor) {
+      add("字一色", 16);
+    } else if (suitSet.size === 1 && !hasHonor) {
+      add("清一色", 8);
+    } else if (suitSet.size === 1 && hasHonor) {
+      add("混一色", 4);
+    }
+
+    // 5. 牌型判定
+    if (isLigu) {
+      add("嚦咕嚦咕（八對半）", 8);
+    } else {
+      const allMelds = [
+        ...decomp.concealedMelds.map(m => ({ ...m, open: false })),
+        ...state.melds.map(m => ({
+          type: m.type === "chi" ? "seq" : "triplet",
+          tiles: m.tiles,
+          open: m.type !== "ankong",
+          isAnkong: m.type === "ankong"
+        }))
+      ];
+
+      // 碰碰胡
+      const allTriplets = allMelds.every(m => m.type === "triplet");
+      if (allTriplets) add("碰碰胡", 4);
+
+      // 暗刻數（暗槓 + 手牌內刻子；放槍時若胡牌張只能湊出某刻子則該刻子為明刻）
+      let concealedTriplets = state.melds.filter(m => m.type === "ankong").length;
+      const handTriplets = decomp.concealedMelds.filter(m => m.type === "triplet");
+      concealedTriplets += handTriplets.length;
+
+      if (!state.isZimo && state.winTile) {
+        const winInTriplet = handTriplets.some(m => m.tiles[0] === state.winTile);
+        const winInSeqOrPair = decomp.pair === state.winTile ||
+          decomp.concealedMelds.some(m => m.type === "seq" && m.tiles.includes(state.winTile));
+        if (winInTriplet && !winInSeqOrPair) {
+          concealedTriplets = Math.max(0, concealedTriplets - 1);
+        }
+      }
+
+      if (concealedTriplets === 3) add("三暗刻", 2);
+      else if (concealedTriplets === 4) add("四暗刻", 5);
+      else if (concealedTriplets === 5) add("五暗刻", 8);
+
+      // 三元牌（大三元 / 小三元 / 單獨中發白）
+      const dragonMelds = allMelds.filter(m => m.type === "triplet" && DRAGON_SET.has(m.tiles[0]));
+      const dragonPair = DRAGON_SET.has(decomp.pair);
+      if (dragonMelds.length === 3) {
+        add("大三元", 8);
+      } else if (dragonMelds.length === 2 && dragonPair) {
+        add("小三元", 4);
+      } else {
+        dragonMelds.forEach(m => add(`${DRAGON_NAME[m.tiles[0]]}刻`, 1));
+      }
+
+      // 四喜 / 圈風 / 門風
+      const windMelds = allMelds.filter(m => m.type === "triplet" && WIND_SET.has(m.tiles[0]));
+      const windPair = WIND_SET.has(decomp.pair);
+      if (windMelds.length === 4) {
+        add("大四喜", 16);
+      } else if (windMelds.length === 3 && windPair) {
+        add("小四喜", 8);
+      } else {
+        windMelds.forEach(m => {
+          const w = m.tiles[0];
+          if (w === state.roundWind) add(`圈風台（${WIND_NAME[w]}風）`, 1);
+          if (w === state.seatWind) add(`門風台（${WIND_NAME[w]}風）`, 1);
+        });
+      }
+
+      // 平胡（無字、無花、全順子、非自摸、兩面聽）
+      const allSeq = allMelds.every(m => m.type === "seq");
+      if (allSeq && !hasHonor && state.flowers.length === 0 && !state.isZimo) {
+        let twoSidedOk = true;
+        if (state.winTile) {
+          const canBeTwoSided = decomp.concealedMelds.some(m => {
+            if (m.type !== "seq") return false;
+            const n0 = Number(m.tiles[0][0]);
+            // 若是 123 聽 3，或 789 聽 7，皆為邊張不算兩面聽
+            if (m.tiles[0] === state.winTile && n0 < 7) return true;
+            if (m.tiles[2] === state.winTile && n0 > 1) return true;
+            return false;
+          });
+          twoSidedOk = canBeTwoSided && waits && waits.length > 1;
+        }
+        if (twoSidedOk) {
+          add(state.winTile ? "平胡" : "平胡（未指定胡牌張，預設兩面聽）", 2);
+        }
+      }
+    }
+
+    // 6. 花牌（八仙過海 / 花槓 / 正花）
+    const fSet = new Set(state.flowers);
+    if (fSet.size === 8) {
+      add("八仙過海", 8);
+    } else {
+      const seasonFull = ["f1","f2","f3","f4"].every(f => fSet.has(f));
+      const plantFull = ["f5","f6","f7","f8"].every(f => fSet.has(f));
+      const [seatSeason, seatPlant] = SEAT_FLOWERS[state.seatWind];
+
+      if (seasonFull) add("花槓（春夏秋冬）", 2);
+      else if (fSet.has(seatSeason)) add(`正花（${tileDisplayName(seatSeason)}）`, 1);
+
+      if (plantFull) add("花槓（梅蘭竹菊）", 2);
+      else if (fSet.has(seatPlant)) add(`正花（${tileDisplayName(seatPlant)}）`, 1);
+    }
+
+    // 7. 特殊加台
+    if (state.special.robbingKong) add("搶槓", 1);
+    if (state.special.kongBloom) add("槓上開花", 1);
+    if (state.special.haidi) add(state.isZimo ? "海底撈月" : "河底撈魚", 1);
+    if (state.special.sevenRobOne) add("七搶一", 8);
+    if (state.special.migi) add("咪幾", 8);
+    if (state.special.tianhu) add("天胡", 16);
+    if (state.special.dihu) add("地胡", 8);
+    if (state.special.renhu) add("人胡", 8);
+
+    const totalTai = items.reduce((sum, x) => sum + x.tai, 0);
+    return { items, totalTai };
+  }
+
+  // ===== 渲染結果 =====
+  function renderResult() {
+    const body = $("resultBody");
+    const waitInfo = $("waitInfo");
+    const res = evaluateHand();
+
+    if (res.waits && res.waits.length > 0) {
+      waitInfo.textContent = `聽牌（${res.waits.length}洞）：${res.waits.map(tileDisplayName).join("、")}`;
+    } else {
+      waitInfo.textContent = state.winTile ? "" : "點一下手牌可標記胡牌張";
+    }
+
+    let warnHtml = "";
+    if (res.overused && res.overused.length > 0) {
+      warnHtml = `<div class="warn-box" style="margin-bottom:10px;">⚠️ 注意：以下牌超過 4 張，請檢查是否辨識重複：${res.overused.join("、")}</div>`;
+    }
+
+    if (!res.valid) {
+      body.innerHTML = `${warnHtml}<div class="warn-box">${res.reason}</div>`;
+      return;
+    }
+
+    const { totalTai, items } = res.best;
+    const perPlayer = state.baseMoney + totalTai * state.taiMoney;
+    const totalWin = state.isZimo ? perPlayer * 3 : perPlayer;
+
+    const listHtml = items.length > 0
+      ? `<ul class="tai-list">${items.map(it => `
+          <li class="tai-item">
+            <span>${it.name}</span>
+            <span class="tai-badge">${it.tai} 台</span>
+          </li>`).join("")}</ul>`
+      : `<div class="hint" style="text-align:center; padding:8px;">屁胡（0 台，僅計底）</div>`;
+
+    body.innerHTML = `
+      ${warnHtml}
+      <div class="result-hero">
+        <div class="stat-box">
+          <div class="stat-label">總台數</div>
+          <div class="stat-value">${totalTai} 台</div>
+          <div class="stat-sub">${state.isZimo ? "自摸（三家各付）" : "放槍（一家獨付）"}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">應收金額（底${state.baseMoney} / 台${state.taiMoney}）</div>
+          <div class="stat-value">$${totalWin.toLocaleString()}</div>
+          <div class="stat-sub">${state.isZimo ? `每家 $${perPlayer.toLocaleString()} × 3 家` : `放槍者付 $${perPlayer.toLocaleString()}`}</div>
+        </div>
+      </div>
+      ${listHtml}
+    `;
+  }
+
+  function renderAll() {
+    renderBoard();
+    renderResult();
+  }
+
+  // ===== 條件事件綁定 =====
+  $("btnRon").onclick = () => {
+    state.isZimo = false;
+    $("btnRon").classList.add("active");
+    $("btnZimo").classList.remove("active");
+    renderResult();
+  };
+  $("btnZimo").onclick = () => {
+    state.isZimo = true;
+    $("btnZimo").classList.add("active");
+    $("btnRon").classList.remove("active");
+    renderResult();
+  };
+  $("roundWind").onchange = e => { state.roundWind = e.target.value; renderResult(); };
+  $("seatWind").onchange = e => { state.seatWind = e.target.value; renderResult(); };
+  $("dealerMode").onchange = e => { state.dealerMode = Number(e.target.value); renderResult(); };
+  $("baseMoney").oninput = e => { state.baseMoney = Math.max(0, Number(e.target.value) || 0); renderResult(); };
+  $("taiMoney").oninput = e => { state.taiMoney = Math.max(0, Number(e.target.value) || 0); renderResult(); };
+
+  document.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.onclick = () => {
+      state.baseMoney = Number(btn.dataset.base);
+      state.taiMoney = Number(btn.dataset.tai);
+      $("baseMoney").value = state.baseMoney;
+      $("taiMoney").value = state.taiMoney;
+      renderResult();
+    };
+  });
+
+  $("specialChips").addEventListener("change", e => {
+    const input = e.target;
+    if (input.type !== "checkbox") return;
+    state.special[input.dataset.key] = input.checked;
+    input.closest(".chip").classList.toggle("checked", input.checked);
+    renderResult();
+  });
+
+  $("clearBtn").onclick = () => {
+    state.hand = [];
+    state.melds = [];
+    state.flowers = [];
+    state.winTile = null;
+    renderAll();
+  };
+
+  $("sampleBtn").onclick = () => {
+    // 範例：混一色 + 碰碰胡 + 紅中 + 正花
+    state.hand = ["2m","2m","2m","5m","5m","5m","8m","8m","8m","E","E"];
+    state.melds = [
+      { type: "pon", tiles: ["C","C","C"] },
+      { type: "pon", tiles: ["9m","9m","9m"] }
+    ];
+    state.flowers = ["f1"];
+    state.winTile = "E";
+    state.isZimo = true;
+    $("btnZimo").classList.add("active");
+    $("btnRon").classList.remove("active");
+    sortHand();
+    renderAll();
+  };
+
+  // ===== 拍照與圖片壓縮 =====
+  function handleImageFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        $("previewImg").src = dataUrl;
+        $("previewWrap").classList.add("show");
+        state.imageBase64 = dataUrl.split(",")[1];
+        setAiStatus("", "");
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  $("cameraInput").onchange = e => handleImageFile(e.target.files[0]);
+  $("galleryInput").onchange = e => handleImageFile(e.target.files[0]);
+
+  function setAiStatus(msg, type) {
+    const el = $("aiStatus");
+    if (!msg) {
+      el.className = "ai-status";
+      el.textContent = "";
+      return;
+    }
+    el.className = `ai-status show ${type || ""}`;
+    el.textContent = msg;
+  }
+
+  // ===== 呼叫 Gemini 視覺 API 辨識麻將 =====
+  $("analyzeBtn").onclick = async () => {
+    const apiKey = localStorage.getItem("mj_gemini_api_key");
+    const model = localStorage.getItem("mj_gemini_model") || "gemini-2.5-flash";
+
+    if (!apiKey) {
+      $("apiDrawer").classList.add("open");
+      setAiStatus("請先在上方輸入並儲存你的 Gemini API Key。", "error");
+      return;
+    }
+    if (!state.imageBase64) return;
+
+    const btn = $("analyzeBtn");
+    btn.disabled = true;
+    btn.textContent = "⏳ AI 正在仔細辨識每一張麻將...";
+    setAiStatus("正在分析牌面中，通常需要 3～6 秒...", "");
+
+    const prompt = `你是台灣16張麻將視覺辨識專家。請仔細辨識這張照片中的所有麻將牌，並嚴格只輸出 JSON（不要輸出其他文字）。
+
+牌面代碼規則（必須完全符合）：
+- 萬子：1m, 2m, 3m, 4m, 5m, 6m, 7m, 8m, 9m
+- 筒子：1p, 2p, 3p, 4p, 5p, 6p, 7p, 8p, 9p
+- 條子（索子）：1s, 2s, 3s, 4s, 5s, 6s, 7s, 8s, 9s（注意：1s 通常是鳥/么雞）
+- 風牌：E(東), S(南), W(西), N(北)
+- 三元牌：C(紅中), F(青發), B(白板，白色方框)
+- 花牌：f1(春), f2(夏), f3(秋), f4(冬), f5(梅), f6(蘭), f7(竹), f8(菊)
+
+分類說明：
+1. hand：未亮出的主手牌陣列（包含胡的那張牌）。
+2. melds：已獨立擺放或推倒的吃/碰/槓副露陣列，每個元素為 { "type": "chi" | "pon" | "kong" | "ankong", "tiles": [...] }。若所有牌擺成一整排看不出副露，請全部放進 hand 並把 melds 留空。
+3. flowers：所有花牌陣列。
+4. winTile：若最右側有單獨隔開的一張牌代表胡牌張，填入該牌代碼，否則填 null。
+5. note：用簡短繁體中文說明辨識結果，並提醒哪些牌較模糊建議人工確認。
+
+請回傳以下 JSON 格式：
+{
+  "hand": ["1m", "2m"],
+  "melds": [{ "type": "pon", "tiles": ["C", "C", "C"] }],
+  "flowers": ["f1"],
+  "winTile": null,
+  "note": "辨識完成說明"
+}`;
+
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: "image/jpeg", data: state.imageBase64 } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+      }
+
+      let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      rawText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsed = JSON.parse(rawText);
+
+      const validReg = t => ALL_REGULAR_TILES.includes(t);
+      const validFlw = t => FLOWERS.some(f => f.code === t);
+
+      state.hand = Array.isArray(parsed.hand) ? parsed.hand.filter(validReg) : [];
+      state.melds = Array.isArray(parsed.melds)
+        ? parsed.melds
+            .filter(m => m && Array.isArray(m.tiles) && m.tiles.every(validReg) && m.tiles.length >= 3)
+            .map(m => ({
+              type: ["chi","pon","kong","ankong"].includes(m.type) ? m.type : (m.tiles.length === 4 ? "kong" : "pon"),
+              tiles: m.tiles
+            }))
+        : [];
+      state.flowers = Array.isArray(parsed.flowers) ? [...new Set(parsed.flowers.filter(validFlw))] : [];
+      state.winTile = validReg(parsed.winTile) && state.hand.includes(parsed.winTile) ? parsed.winTile : null;
+
+      sortHand();
+      renderAll();
+      setAiStatus(`✅ AI 辨識完成：${parsed.note || "請核對下方牌面，若有誤可直接點擊修改。"}`, "ok");
+      $("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (err) {
+      setAiStatus(`❌ 辨識失敗：${err.message}（請確認 API Key 是否正確或稍後再試）`, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✨ AI 辨識牌面並自動算台";
+    }
+  };
+
+  // 初始化畫面
+  renderPicker();
+  renderAll();
+})();
+</script>
+</body>
+</html>
